@@ -301,6 +301,16 @@ async function requestOrderReconciliation(issue){
  const r=await api(`/api/v1/autobet/orders/${issue}/reconcile-request`,{method:'POST'});
  toast(r.message);await loadAutobet(true);
 }
+function renderOrderReview(s){
+ const panel=$('#execution-review-panel'),items=$('#autobet-orders');
+ if(!panel||!items)return;
+ const rows=(s.orders||[]).filter(o=>['unknown','partial','reserved'].includes(o.status)&&!activeReservation(o,s));
+ const live=(s.orders||[]).filter(o=>activeReservation(o,s)).length;
+ const missing=Math.max(0,Number(s.reconciliation_count||0)-live-rows.length);
+ panel.hidden=!rows.length&&!missing;
+ items.innerHTML=rows.map(o=>`<div class="reconciliation-item"><p><b>第${esc(o.issue)}期 · ${o.status==='partial'?'部分成交待核对':o.status==='unknown'?'成交结果未知':'等待核对提交回报'}</b></p><p>${orderReconciliationText(o,s)}</p>${orderReconciliationControls(o,s)}</div>`).join('')+
+  (missing?`<p>还有${missing}条记录等待后台核账，当前不能开始新的执行。请留意上方运行状态。</p>`:'');
+}
 function renderAutobet(s){
   autobetData=s;
   if(activePage==='staking'&&$$('.stake-row').length&&s.next?.reference_issue!=null&&stakePreviewIssue!==s.next.reference_issue+(s.next.variant==='729_gap'?2:1))refreshStakePreview();
@@ -328,13 +338,7 @@ function renderAutobet(s){
         <div><small>金额阶段</small><b>${n.phase}</b></div>
         <div><small>连续未中</small><b>${s.state.loss} 次</b></div>
       </div><p class="field-note">执行器会把 ${n.count} 个号码逐个下注，每个 ${esc(n.amount)}；本期实际计划注数 ${n.count}（基础${n.base_group_count||n.group_count}组）。${n.exclude_sums?.length?'排除和值 '+esc(n.exclude_sums.join('、'))+'。':''}${n.exclude_triples?'已排除豹子。':''}${n.history_count?'每个和值2～25排除开奖前最近'+n.history_count+'期完整号码。':''}${n.auto_amount?'自动保本：本轮累计亏损 '+esc(n.cycle_loss)+'，按996倍及0.1步长计算。':''}上次投注期号：${s.state.last_issue??'—'}。${n.reference_code?'参考第 '+n.reference_issue+' 期 '+esc(n.reference_code)+'，各位置各排除一个数字。':''}</p>`;
-  $('#autobet-orders').innerHTML = s.orders.length ? s.orders.map(o=>`<tr>
-     <td>${o.issue}</td><td>第${o.round}把</td><td>${o.group_count}</td><td>${esc(o.amount)}</td>
-     <td>${orderReconciliationText(o,s)}</td>
-     <td><span class="badge ${o.status==='settled'||o.status==='simulated'?'':(o.status==='partial'?'warn':'neutral')}">${o.status==='settled'?'已结算':(o.status==='simulated'?'模拟结算':(o.status==='partial'?'部分注单，待核对':o.status==='unknown'?'成交结果未知':o.status==='reviewed'?'已人工核对':o.status==='cancelled'?'未成交取消':activeReservation(o,s)?'等待提交回报':'待结算'))}</span></td>
-     <td>${o.code?esc(o.code)+(o.hit==null?' 待核对':(o.hit?' ✅':' ❌')):'—'}${orderReconciliationControls(o,s)}</td>
-     <td>${esc((o.created||'').slice(5,19).replace('T',' '))}</td></tr>`).join('')
-    : '<tr><td colspan="8" class="empty">尚无注单。启用后由本机执行器每期回报一条。</td></tr>';
+  renderOrderReview(s);
 }
 function loadAutobet(force=false){
  if((strategyBusy||configBusy)&&!force)return Promise.resolve();
@@ -541,17 +545,11 @@ function renderSite(v){
   const net=$('#site-net'); net.textContent=money(s.net);
   net.className=(s.net||0)>=0?'pos':'neg';
   $('#site-sync-at').textContent=v.at? '余额读取于 '+String(v.at).slice(5,19).replace('T',' ')+(v.balance_fresh?'':'（旧值）'):'尚未同步';
-  let scope=$('#site-source-note');if(!scope){scope=document.createElement('p');scope.id='site-source-note';scope.className='field-note';$('#site-bills').closest('.table-wrap').before(scope);}
+  let scope=$('#site-source-note');if(!scope){scope=document.createElement('p');scope.id='site-source-note';scope.className='field-note';$('.site-panel').append(scope);}
   const range=v.first_day?`${v.first_day} 至 ${v.last_day}，${v.summary?.periods||0}期`:'尚无完整账单';
   scope.textContent=`来源：站点实际余额与账单，不按本地回执估算。累计范围：${range}。`+
    (v.statement_complete?`账单读取于 ${String(v.statement_at).slice(5,19).replace('T',' ')}${v.statement_fresh?'':'（旧值，等待同步）'}。`:'等待完整分页核验；不将缺失数据记为0。')+
    (v.statement_error?' '+v.statement_error+'。':'');
-  $('#site-bills').innerHTML=(v.bills||[]).length? v.bills.map(b=>{
-    const cls=(b.net||0)>=0?'pos':'neg';
-    return `<tr><td>${b.issue}</td><td>${esc(b.day||'—')}</td><td>${fmt(b.count)}</td>
-      <td>${(b.stake||0).toFixed(2)}</td><td>${(b.bonus||0).toFixed(2)}</td>
-      <td class="${cls}">${(b.net||0)>=0?'+':''}${(b.net||0).toFixed(2)}</td></tr>`}).join('')
-    : '<tr><td colspan="6" class="empty">每60秒独立读取实际账户；暂无完整账单时保留未知。暂停提交期间也会同步，不会下单。</td></tr>';
 }
 async function loadSite(){ try{ renderSite(await api('/api/v1/autobet/site')); }catch(e){} }
 
