@@ -533,25 +533,49 @@ async function renderSwitchLive(){
 $('#stake-rows').addEventListener('input',()=>{renderSwitchRule();});
 $('#stake-rows').addEventListener('change',()=>{renderSwitchRule();});
 
-/* 投注站账户与盈亏 */
-function renderSite(v){
+/* 账户余额与每周账单展示；不修改账单或交易状态 */
+let siteViewCache=null,siteWeekCache=null,siteClockOffset=0,siteWeekShown='',siteLoadGeneration=0;
+function siteWeekStart(now=Date.now()+siteClockOffset){
+  const day=new Date(now+8*3600000);
+  day.setUTCDate(day.getUTCDate()-((day.getUTCDay()+6)%7));
+  return day.toISOString().slice(0,10);
+}
+function renderSite(v,weekly=null){
+  siteViewCache=v;siteWeekCache=weekly;
+  const serverTime=Date.parse(weekly?.server_time||'');
+  if(Number.isFinite(serverTime))siteClockOffset=serverTime-Date.now();
+  const currentWeek=siteWeekStart();siteWeekShown=currentWeek;
+  const valid=weekly?.start===currentWeek&&weekly.complete&&weekly.summary;
+  const s=valid?weekly.summary:{};
   const money=n=>n==null?'—':Number(n).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2})+' 元';
   $('#site-account').textContent=v.account||'—';
   $('#site-balance').textContent=money(v.balance);
   $('#site-credit').textContent=money(v.credit);
-  const s=v.summary||{};
   $('#site-stake').textContent=money(s.stake);
   $('#site-bonus').textContent=money(s.bonus);
-  const net=$('#site-net'); net.textContent=money(s.net);
-  net.className=(s.net||0)>=0?'pos':'neg';
-  $('#site-sync-at').textContent=v.at? '余额读取于 '+String(v.at).slice(5,19).replace('T',' ')+(v.balance_fresh?'':'（旧值）'):'尚未同步';
+  const net=$('#site-net');net.textContent=money(s.net);net.className=s.net==null?'':Number(s.net)>=0?'pos':'neg';
+  $('#site-sync-at').textContent=v.at?'余额读取于 '+String(v.at).slice(5,19).replace('T',' ')+(v.balance_fresh?'':'（旧值）'):'尚未同步';
   let scope=$('#site-source-note');if(!scope){scope=document.createElement('p');scope.id='site-source-note';scope.className='field-note';$('.site-panel').append(scope);}
-  const range=v.first_day?`${v.first_day} 至 ${v.last_day}，${v.summary?.periods||0}期`:'尚无完整账单';
-  scope.textContent=`来源：站点实际余额与账单，不按本地回执估算。累计范围：${range}。`+
-   (v.statement_complete?`账单读取于 ${String(v.statement_at).slice(5,19).replace('T',' ')}${v.statement_fresh?'':'（旧值，等待同步）'}。`:'等待完整分页核验；不将缺失数据记为0。')+
-   (v.statement_error?' '+v.statement_error+'。':'');
+  const end=new Date(Date.parse(currentWeek+'T00:00:00+08:00')+6*86400000+8*3600000).toISOString().slice(0,10);
+  scope.textContent=`本周：${currentWeek} 至 ${end}（北京时间），每周一00:00重新统计；历史账单保留。`+
+    (valid?`本周已记录 ${s.periods||0} 期；账单读取于 ${String(weekly.as_of||'').slice(5,19).replace('T',' ')}${weekly.fresh?'':'（旧值，等待同步）'}。`:'等待本周完整账单同步，暂不显示金额。')+
+    (weekly?.warning?' '+weekly.warning+'。':'')+(v.statement_error?' '+v.statement_error+'。':'');
 }
-async function loadSite(){ try{ renderSite(await api('/api/v1/autobet/site')); }catch(e){} }
+async function loadSite(){
+  const generation=++siteLoadGeneration;
+  const [account,weekly]=await Promise.allSettled([api('/api/v1/autobet/site'),api('/api/v1/finance/weekly')]);
+  if(generation!==siteLoadGeneration)return;
+  if(account.status==='fulfilled')renderSite(account.value,weekly.status==='fulfilled'?weekly.value:null);
+  else if(siteViewCache)renderSite({...siteViewCache,balance_fresh:false},weekly.status==='fulfilled'?weekly.value:null);
+}
+function refreshSiteWeek(){
+  if(siteViewCache&&siteWeekShown!==siteWeekStart()){
+    renderSite(siteViewCache,null);
+    if(!$('#app').hidden)loadSite();
+  }
+}
+setInterval(refreshSiteWeek,1000);
+document.addEventListener('visibilitychange',refreshSiteWeek);
 
 /* 特殊把与当天翻倍（仅模拟） */
 let specialCsv='';
