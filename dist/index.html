@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self' https://47.236.160.174; img-src 'self' blob: data:; base-uri 'none'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin"><title>序列 · 加拿大28统计站</title><link rel="stylesheet" href="./assets/style.css?v=20261124-planreports"><script src="./assets/config.js?v=20261110-6" defer></script><script src="./assets/app.js?v=20261206-weekly" defer></script></head>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; connect-src 'self' https://47.236.160.174; img-src 'self' blob: data:; base-uri 'none'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin"><title>序列 · 加拿大28统计站</title><link rel="stylesheet" href="./assets/style.css?v=20261124-planreports"><script src="./assets/config.js?v=20261110-6" defer></script><script src="./assets/app.js?v=20261209-history" defer></script></head>
 <body>
 <section id="login" class="login-shell"><div class="login-art"><span class="eyebrow">PROJECT 911 / CANADA 28</span><h1>每一期，<br>都有据可查。</h1><p>把开奖、方案切换与连续结果<br>放在同一个清楚的时间轴里。</p><div class="art-grid" aria-hidden="true"><span>4</span><span>5</span><span>720</span></div><small>实时监测 · 每日回测 · 独立通知记录</small></div><form id="login-form" class="login-form"><span class="brand-symbol">序</span><h2>登录统计站</h2><p class="muted">使用服务器专用访问密码。</p><label>访问密码<input name="password" type="password" required autocomplete="current-password" placeholder="输入访问密码"></label><button class="primary" type="submit">进入工作台 <span>↗</span></button><p id="login-error" class="error" role="alert"></p><small class="muted">凭据由你保管，通知密钥保存后不回显。</small></form></section>
 <div id="app" hidden>
@@ -116,8 +116,10 @@
   <div><small>站点账单本周盈亏</small><b id="site-net">—</b></div>
 </div>
 <p id="site-source-note" class="field-note" role="status"></p>
+<details open id="site-history-panel"><summary>站点账单流水</summary><p id="site-bills-note" class="field-note"></p><div class="table-wrap"><table><thead><tr><th>期号</th><th>日期</th><th>注数</th><th>投入（元）</th><th>返还（元）</th><th>盈亏（元）</th></tr></thead><tbody id="site-bills"></tbody></table></div></details>
 </article>
+<details open class="panel" id="order-history-panel"><summary>投注记录</summary><p class="field-note">最近100期执行回报，包含模拟记录；以“状态”区分，实际账单金额以上方站点流水为准。</p><div class="table-wrap"><table><thead><tr><th>期号</th><th>把次</th><th>组数</th><th>每组金额</th><th>成交核账</th><th>状态</th><th>开奖 / 结果</th><th>回报时间</th></tr></thead><tbody id="order-history"></tbody></table></div></details>
 </article></section>
-<footer><span>加拿大28 · 按连续期号计算 · 北京时间展示</span><span>统计站 v0.8.19 · 每周账单统计 / <a href="https://pc28.world" target="_blank" rel="noreferrer">数据来自 pc28.world</a></span></footer>
+<footer><span>加拿大28 · 按连续期号计算 · 北京时间展示</span><span>统计站 v0.8.19 · 每周统计与历史记录 / <a href="https://pc28.world" target="_blank" rel="noreferrer">数据来自 pc28.world</a></span></footer>
 </main></div></div><div id="toast" role="status" hidden></div>
 </body></html>

@@ -311,6 +311,11 @@ function renderOrderReview(s){
  items.innerHTML=rows.map(o=>`<div class="reconciliation-item"><p><b>第${esc(o.issue)}期 · ${o.status==='partial'?'部分成交待核对':o.status==='unknown'?'成交结果未知':'等待核对提交回报'}</b></p><p>${orderReconciliationText(o,s)}</p>${orderReconciliationControls(o,s)}</div>`).join('')+
   (missing?`<p>还有${missing}条记录等待后台核账，当前不能开始新的执行。请留意上方运行状态。</p>`:'');
 }
+function renderOrderHistory(s){
+ const target=$('#order-history');if(!target)return;
+ const labels={settled:'已结算',simulated:'模拟结算',partial:'部分成交待核对',unknown:'成交结果未知',reviewed:'已人工核对',cancelled:'未成交取消',reserved:'等待提交回报',pending:'待结算'};
+ target.innerHTML=(s.orders||[]).map(o=>`<tr><td>${esc(o.issue)}</td><td>${esc(o.round??'—')}</td><td>${esc(o.group_count??'—')}</td><td>${esc(o.amount??'—')}</td><td>${orderReconciliationText(o,s)}</td><td>${esc(labels[o.status]||o.status||'未知')}</td><td>${esc(o.code||'—')}${o.hit==null?'':o.hit?' · 中':' · 未中'}</td><td>${esc((o.created||'').slice(5,19).replace('T',' ')||'—')}</td></tr>`).join('')||'<tr><td colspan="8" class="empty">暂无投注记录</td></tr>';
+}
 function renderAutobet(s){
   autobetData=s;
   if(activePage==='staking'&&$$('.stake-row').length&&s.next?.reference_issue!=null&&stakePreviewIssue!==s.next.reference_issue+(s.next.variant==='729_gap'?2:1))refreshStakePreview();
@@ -339,6 +344,7 @@ function renderAutobet(s){
         <div><small>连续未中</small><b>${s.state.loss} 次</b></div>
       </div><p class="field-note">执行器会把 ${n.count} 个号码逐个下注，每个 ${esc(n.amount)}；本期实际计划注数 ${n.count}（基础${n.base_group_count||n.group_count}组）。${n.exclude_sums?.length?'排除和值 '+esc(n.exclude_sums.join('、'))+'。':''}${n.exclude_triples?'已排除豹子。':''}${n.history_count?'每个和值2～25排除开奖前最近'+n.history_count+'期完整号码。':''}${n.auto_amount?'自动保本：本轮累计亏损 '+esc(n.cycle_loss)+'，按996倍及0.1步长计算。':''}上次投注期号：${s.state.last_issue??'—'}。${n.reference_code?'参考第 '+n.reference_issue+' 期 '+esc(n.reference_code)+'，各位置各排除一个数字。':''}</p>`;
   renderOrderReview(s);
+  renderOrderHistory(s);
 }
 function loadAutobet(force=false){
  if((strategyBusy||configBusy)&&!force)return Promise.resolve();
@@ -540,7 +546,14 @@ function siteWeekStart(now=Date.now()+siteClockOffset){
   day.setUTCDate(day.getUTCDate()-((day.getUTCDay()+6)%7));
   return day.toISOString().slice(0,10);
 }
+function renderSiteBills(v){
+ const target=$('#site-bills');if(!target)return;
+ const money=n=>n==null||!Number.isFinite(Number(n))?'—':Number(n).toFixed(2);
+ target.innerHTML=(v.bills||[]).map(b=>`<tr><td>${esc(b.issue)}</td><td>${esc(b.day||'—')}</td><td>${esc(b.count??'—')}</td><td>${money(b.stake)}</td><td>${money(b.bonus)}</td><td class="${b.net==null?'':Number(b.net)>=0?'pos':'neg'}">${money(b.net)}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">暂无可显示的站点账单，等待同步</td></tr>';
+ const note=$('#site-bills-note');if(note)note.textContent=`最近 ${Math.min((v.bills||[]).length,80)} 期站点账单（最多80期，跨周保留显示）；`+(v.statement_at?`读取于 ${String(v.statement_at).slice(5,19).replace('T',' ')}${v.statement_fresh?'':'（旧值，等待同步）'}。`:'等待完整账单同步。');
+}
 function renderSite(v,weekly=null){
+  renderSiteBills(v);
   siteViewCache=v;siteWeekCache=weekly;
   const serverTime=Date.parse(weekly?.server_time||'');
   if(Number.isFinite(serverTime))siteClockOffset=serverTime-Date.now();
